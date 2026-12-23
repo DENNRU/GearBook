@@ -61,9 +61,14 @@ def test_concurrent_overlapping_bookings(engine, equipment_ids):
         except IntegrityError as error:
             return error.orig.diag.constraint_name
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        results = [executor.submit(reserve) for _ in range(2)]
-        assert sorted(result.result(timeout=20) for result in results) == ["booking_no_overlap", "created"]
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with Session(engine) as session, session.begin():
+            session.add(Booking(equipment_id=equipment_id, starts_at=START, ends_at=END))
+            session.flush()
+            request = executor.submit(reserve)
+            barrier.wait(timeout=10)
+
+        assert request.result(timeout=20) == "booking_no_overlap"
 
     with Session(engine) as session:
         count = session.scalar(select(func.count()).select_from(Booking).where(Booking.equipment_id == equipment_id))

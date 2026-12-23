@@ -81,7 +81,7 @@ A booking request contains an equipment ID from the catalog and two ISO 8601 tim
 }
 ```
 
-Reservations use half-open intervals `[start, end)`. PostgreSQL stores the timestamps with time-zone information and uses a GiST exclusion constraint to prevent intersecting active reservations for the same item. Successful creation returns HTTP 201 and a conflict returns HTTP 409. Adjacent reservations, reservations for separate items, and rebooking after cancellation are permitted. Repeating a cancellation returns the same cancelled booking.
+Reservations use half-open intervals `[start, end)`. PostgreSQL stores the timestamps with time-zone information and uses a GiST exclusion constraint to prevent intersecting active reservations for the same item. Each creation transaction locks the selected equipment row to serialize competing inserts for that item. Successful creation returns HTTP 201 and a conflict returns HTTP 409. Adjacent reservations, reservations for separate items, and rebooking after cancellation are permitted. Repeating a cancellation returns the same cancelled booking.
 
 ## Tests
 

@@ -87,17 +87,18 @@ def test_missing_records(client):
     assert client.post(f"/bookings/{MISSING_ID}/cancel").status_code == 404
 
 
-def test_concurrent_booking_requests(client, engine, equipment_ids):
+@pytest.mark.parametrize("request_count", [2, 8])
+def test_concurrent_booking_requests(client, engine, equipment_ids, request_count):
     equipment_id = equipment_ids[0]
-    barrier = Barrier(2)
+    barrier = Barrier(request_count)
 
     def reserve():
         barrier.wait(timeout=10)
         return client.post("/bookings", json=booking_payload(equipment_id)).status_code
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        requests = [executor.submit(reserve) for _ in range(2)]
-        assert sorted(request.result(timeout=20) for request in requests) == [201, 409]
+    with ThreadPoolExecutor(max_workers=request_count) as executor:
+        requests = [executor.submit(reserve) for _ in range(request_count)]
+        assert sorted(request.result(timeout=20) for request in requests) == [201] + [409] * (request_count - 1)
 
     with Session(engine) as session:
         count = session.scalar(select(func.count()).select_from(Booking).where(Booking.equipment_id == equipment_id))
@@ -121,3 +122,35 @@ def test_concurrent_cancellation_requests(client, equipment_ids):
     assert first.status_code == second.status_code == 200
     assert first.json() == second.json()
     assert first.json()["cancelled_at"] is not None
+
+
+def test_concurrent_booking_and_cancellation(client, engine, equipment_ids):
+    equipment_id = equipment_ids[0]
+    created = client.post("/bookings", json=booking_payload(equipment_id))
+    assert created.status_code == 201
+    booking_id = created.json()["id"]
+    barrier = Barrier(2)
+
+    def reserve():
+        barrier.wait(timeout=10)
+        return client.post("/bookings", json=booking_payload(equipment_id))
+
+    def cancel():
+        barrier.wait(timeout=10)
+        return client.post(f"/bookings/{booking_id}/cancel")
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        reservation = executor.submit(reserve)
+        cancellation = executor.submit(cancel)
+        reservation_result = reservation.result(timeout=20)
+        cancellation_result = cancellation.result(timeout=20)
+
+    assert cancellation_result.status_code == 200
+    assert reservation_result.status_code in (201, 409)
+    if reservation_result.status_code == 409:
+        assert client.post("/bookings", json=booking_payload(equipment_id)).status_code == 201
+
+    with Session(engine) as session:
+        bookings = session.scalars(select(Booking).where(Booking.equipment_id == equipment_id)).all()
+        assert len(bookings) == 2
+        assert sum(booking.cancelled_at is None for booking in bookings) == 1
