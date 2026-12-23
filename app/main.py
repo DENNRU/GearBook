@@ -65,7 +65,10 @@ def list_bookings(equipment_id: int, session: Session = Depends(get_session)):
     },
 )
 def create_booking(payload: BookingCreate, session: Session = Depends(get_session)):
-    if session.get(Equipment, payload.equipment_id) is None:
+    equipment = session.scalar(
+        select(Equipment).where(Equipment.id == payload.equipment_id).with_for_update(key_share=True)
+    )
+    if equipment is None:
         raise HTTPException(status_code=404, detail="Equipment not found")
 
     booking = Booking(**payload.model_dump())

@@ -1,4 +1,4 @@
 -r requirements.txt
-pytest>=8,<10
-httpx2>=2,<3
-playwright>=1.55,<2
+pytest==9.2.0
+httpx2==2.18.1
+playwright==1.66.1
