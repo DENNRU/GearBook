@@ -1,4 +1,4 @@
-name: Database checks
+name: Backend checks
 
 on:
   pull_request:
@@ -38,3 +38,5 @@ jobs:
       - run: python -m alembic downgrade base
       - run: python -m alembic upgrade head
       - run: python -m pytest -q
+      - run: python -m app.seed
+      - run: python -m app.seed
