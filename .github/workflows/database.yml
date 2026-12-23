@@ -11,33 +11,74 @@ permissions:
 jobs:
   postgres:
     runs-on: ubuntu-latest
-    services:
-      db:
-        image: postgres:17
-        env:
-          POSTGRES_DB: gearbook_test
-          POSTGRES_USER: gearbook
-          POSTGRES_PASSWORD: gearbook
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gearbook -d gearbook_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql+psycopg://gearbook:gearbook@localhost:5432/gearbook_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-dev.txt
-      - run: python -m playwright install --with-deps chromium
-      - run: python -m alembic upgrade head
-      - run: python -m alembic check
-      - run: python -m alembic downgrade base
-      - run: python -m alembic upgrade head
-      - run: python -m pytest -q
-      - run: python -m app.seed
-      - run: python -m app.seed
+      - name: Create virtual environment
+        run: |
+          python3.12 -m venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Install application dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Start PostgreSQL from Compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose up -d --wait db
+      - name: Initialize demo database
+        run: |
+          python -m alembic upgrade head
+          python -m app.seed
+          python -m app.seed
+      - name: Verify the documented application startup
+        run: |
+          python -m uvicorn app.main:app --reload > "$RUNNER_TEMP/gearbook.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/gearbook.log"' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ > /dev/null
+          python - <<'PY'
+          from json import load
+          from urllib.request import urlopen
+
+          base_url = "http://127.0.0.1:8000"
+          with urlopen(f"{base_url}/", timeout=10) as response:
+              assert "Equipment bookings" in response.read().decode()
+          with urlopen(f"{base_url}/static/booking.js", timeout=10) as response:
+              assert response.status == 200
+          with urlopen(f"{base_url}/equipment", timeout=10) as response:
+              equipment = load(response)
+              assert len(equipment) == 5
+          with urlopen(f"{base_url}/equipment/{equipment[0]['id']}/bookings", timeout=10) as response:
+              assert load(response) == []
+          with urlopen(f"{base_url}/docs", timeout=10) as response:
+              assert response.status == 200
+          print("Clean startup, demo catalog, booking history and API documentation verified.")
+          PY
+      - name: Create separate test database
+        run: |
+          docker compose exec -T db createdb -U gearbook gearbook_test
+          echo "DATABASE_URL=postgresql+psycopg://gearbook:gearbook@localhost:5432/gearbook_test" >> "$GITHUB_ENV"
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+          python -m playwright install --with-deps chromium
+      - name: Verify migrations
+        run: |
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m alembic downgrade base
+          python -m alembic upgrade head
+      - name: Test application
+        run: python -m pytest -q
+      - name: Verify demo database remains unchanged
+        run: |
+          test "$(docker compose exec -T db psql -U gearbook -d gearbook -Atc 'SELECT count(*) FROM equipment')" = 5
+          test "$(docker compose exec -T db psql -U gearbook -d gearbook -Atc 'SELECT count(*) FROM bookings')" = 0
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down
