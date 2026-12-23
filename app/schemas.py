@@ -13,7 +13,7 @@ class EquipmentRead(BaseModel):
 
 
 class BookingCreate(BaseModel):
-    equipment_id: int = Field(gt=0)
+    equipment_id: int = Field(gt=0, strict=True)
     starts_at: AwareDatetime
     ends_at: AwareDatetime
 
