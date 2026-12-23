@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#17685b">
     <title>GearBook | Equipment bookings</title>
     <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/booking.js" defer></script>
 </head>
 <body>
     <header class="topbar">
@@ -79,6 +80,7 @@
                             </div>
                             <button class="button secondary" id="refresh-bookings" type="button">Refresh</button>
                         </div>
+                        <p class="notice" id="history-notice" role="status" aria-live="polite" hidden></p>
                         <p class="empty-state" id="history-message" role="status">Loading bookings...</p>
                         <ul class="booking-list" id="booking-list" aria-label="Booking history"></ul>
                     </section>
