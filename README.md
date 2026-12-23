@@ -1,23 +1,43 @@
 # GearBook
 
-GearBook is an equipment booking application for browsing available equipment, viewing reservations, and creating or canceling bookings.
+GearBook is an equipment booking application for browsing equipment, viewing reservations, and creating or canceling bookings.
 
-## Project status
+The first version is ready for local use as a single-user demo. PostgreSQL prevents overlapping reservations for the same equipment, including reservations submitted concurrently.
 
-The database, booking API, and web interface are implemented. The first release is undergoing final verification.
+## Technology
 
-## Project structure
+- FastAPI, Pydantic, and SQLAlchemy on Python 3.12.
+- PostgreSQL 17 with Alembic migrations and Docker Compose.
+- A responsive HTML, CSS, and JavaScript interface served by the application.
 
-- `app/` - FastAPI application, database models, and demo data.
-- `app/static/` - equipment booking interface.
-- `migrations/` - Alembic database migrations.
-- `tests/` - automated tests.
+## Getting started
 
-## Local setup
+Install Python 3.12 and Docker with the Compose plugin. On Windows, start Docker Desktop before running Compose commands.
 
-Install Python 3.12 and Docker with the Compose plugin. Create and activate a virtual environment, then run:
+Clone the repository and enter the project directory:
 
 ```sh
+git clone https://github.com/DENNRU/GearBook.git
+cd GearBook
+```
+
+### Windows (PowerShell)
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+docker compose up -d --wait db
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m app.seed
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+### macOS and Linux
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env
 docker compose up -d --wait db
@@ -26,11 +46,20 @@ python -m app.seed
 python -m uvicorn app.main:app --reload
 ```
 
-The example environment contains local development credentials. PostgreSQL listens on the loopback interface. The demo catalog can be seeded again without creating duplicate items.
+These initial setup commands create an environment from `.env.example`, apply the migrations, and seed five fictional equipment items. Keep the existing `.env` on subsequent launches. The sample credentials are intended for local development and PostgreSQL listens on the loopback interface.
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) to use GearBook. Select equipment, review its booking history, and create a reservation using local start and end times. Active bookings can be cancelled from the history.
+## Using GearBook
 
-The interactive OpenAPI documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+1. Select an equipment item from the catalog and review its booking history.
+2. Choose a start and end time in your browser's local time zone.
+3. Click **Create booking**. A conflicting reservation displays an error and the existing reservation stays in the history.
+4. Click **Cancel booking** to release an active reservation. The cancelled booking stays visible in the history.
+
+The interactive API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+To stop GearBook, press `Ctrl+C` in the application terminal, then run `docker compose down`. The named PostgreSQL volume preserves equipment and booking data. To start again, run `docker compose up -d --wait db` and the Uvicorn command for your platform.
 
 ## Booking API
 
@@ -41,7 +70,7 @@ The interactive OpenAPI documentation is available at [http://127.0.0.1:8000/doc
 | POST | `/bookings` | Create a booking |
 | POST | `/bookings/{booking_id}/cancel` | Cancel a booking |
 
-A booking request contains an equipment ID and two ISO 8601 timestamps with time-zone offsets.
+A booking request contains an equipment ID from the catalog and two ISO 8601 timestamps with time-zone offsets.
 
 ```json
 {
@@ -51,14 +80,43 @@ A booking request contains an equipment ID and two ISO 8601 timestamps with time
 }
 ```
 
-Reservations use half-open intervals `[start, end)`. The database returns a conflict through the API as HTTP 409 if an active booking overlaps the requested interval for the same equipment. Adjacent bookings, bookings for different items, and rebooking after cancellation are permitted. Cancellation keeps the booking in its history and is safe to repeat.
+Reservations use half-open intervals `[start, end)`. PostgreSQL stores the timestamps with time-zone information and uses a GiST exclusion constraint to prevent intersecting active reservations for the same item. Successful creation returns HTTP 201 and a conflict returns HTTP 409. Adjacent reservations, reservations for separate items, and rebooking after cancellation are permitted. Repeating a cancellation returns the same cancelled booking.
 
 ## Tests
 
-Use a migrated test PostgreSQL database and set `DATABASE_URL` to its connection URL. The suite covers the API and the Chromium browser interface. Run:
+Run the tests against a separate PostgreSQL database to keep their records isolated from the demo. With the default local credentials, start Compose and create the test database once:
 
 ```sh
+docker compose up -d --wait db
+docker compose exec -T db createdb -U gearbook gearbook_test
+```
+
+In a separate PowerShell terminal in the project directory:
+
+```powershell
+$env:DATABASE_URL = "postgresql+psycopg://gearbook:gearbook@localhost:5432/gearbook_test"
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+On macOS or Linux:
+
+```sh
+source .venv/bin/activate
+export DATABASE_URL="postgresql+psycopg://gearbook:gearbook@localhost:5432/gearbook_test"
 python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
+python -m alembic upgrade head
 python -m pytest -q
 ```
+
+The suite covers database constraints, validation, concurrent HTTP requests, the equipment seed, and end-to-end booking in Chromium. GitHub Actions verifies the clean Compose startup, the Uvicorn entry point, migration rollback and reapplication, and the complete test suite.
+
+## Project structure
+
+- `app/` - FastAPI application, database models, and demo catalog.
+- `app/static/` - web interface.
+- `migrations/` - Alembic database migrations.
+- `tests/` - database, API, and browser tests.

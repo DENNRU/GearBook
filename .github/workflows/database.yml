@@ -79,6 +79,12 @@ jobs:
         run: |
           test "$(docker compose exec -T db psql -U gearbook -d gearbook -Atc 'SELECT count(*) FROM equipment')" = 5
           test "$(docker compose exec -T db psql -U gearbook -d gearbook -Atc 'SELECT count(*) FROM bookings')" = 0
+      - name: Verify database persistence after restart
+        run: |
+          docker compose down
+          docker compose up -d --wait db
+          test "$(docker compose exec -T db psql -U gearbook -d gearbook -Atc 'SELECT count(*) FROM equipment')" = 5
+          test "$(docker compose exec -T db psql -U gearbook -d gearbook -Atc 'SELECT count(*) FROM bookings')" = 0
       - name: Stop PostgreSQL
         if: always()
         run: docker compose down
