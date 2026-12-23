@@ -12,7 +12,7 @@ The first version is ready for local use as a single-user demo. PostgreSQL preve
 
 ## Getting started
 
-Install Python 3.12 and Docker with the Compose plugin. On Windows, start Docker Desktop before running Compose commands.
+Install Python 3.12 and Docker with the Compose plugin. Ensure Python is available on your PATH. On Windows, start Docker Desktop before running Compose commands.
 
 Clone the repository and enter the project directory:
 
@@ -24,7 +24,8 @@ cd GearBook
 ### Windows (PowerShell)
 
 ```powershell
-py -3.12 -m venv .venv
+python --version
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 docker compose up -d --wait db
