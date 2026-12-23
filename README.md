@@ -4,11 +4,12 @@ GearBook is an equipment booking application for browsing available equipment, v
 
 ## Project status
 
-The database and booking API are implemented. The user interface is planned.
+The database, booking API, and web interface are implemented. The first release is undergoing final verification.
 
 ## Project structure
 
 - `app/` - FastAPI application, database models, and demo data.
+- `app/static/` - equipment booking interface.
 - `migrations/` - Alembic database migrations.
 - `tests/` - automated tests.
 
@@ -27,7 +28,9 @@ python -m uvicorn app.main:app --reload
 
 The example environment contains local development credentials. PostgreSQL listens on the loopback interface. The demo catalog can be seeded again without creating duplicate items.
 
-The API and interactive OpenAPI documentation are available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) to use GearBook. Select equipment, review its booking history, and create a reservation using local start and end times. Active bookings can be cancelled from the history.
+
+The interactive OpenAPI documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 ## Booking API
 
@@ -52,9 +55,10 @@ Reservations use half-open intervals `[start, end)`. The database returns a conf
 
 ## Tests
 
-Use a migrated test PostgreSQL database and set `DATABASE_URL` to its connection URL. Run:
+Use a migrated test PostgreSQL database and set `DATABASE_URL` to its connection URL. The suite covers the API and the Chromium browser interface. Run:
 
 ```sh
 python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
 python -m pytest -q
 ```
