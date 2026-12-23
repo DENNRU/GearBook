@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17685b">
+    <title>GearBook | Equipment bookings</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/booking.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a class="brand" href="/" aria-label="GearBook home">
+                <span class="brand-mark" aria-hidden="true">G</span>
+                <span>GearBook</span>
+            </a>
+            <a class="docs-link" href="/docs">API docs <span aria-hidden="true">&#8599;</span></a>
+        </div>
+    </header>
+
+    <main class="page">
+        <div class="page-heading">
+            <div>
+                <h1>Equipment bookings</h1>
+                <p>Find equipment, check reservations and schedule your next booking.</p>
+            </div>
+            <div class="time-zone">
+                <span>Local time zone</span>
+                <strong id="time-zone">Local time</strong>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <aside class="panel catalog" aria-labelledby="catalog-title">
+                <div class="panel-heading">
+                    <h2 id="catalog-title">Equipment</h2>
+                    <span class="muted count" id="equipment-count"></span>
+                </div>
+                <p class="empty-state" id="catalog-message" role="status">Loading equipment...</p>
+                <button class="button secondary" id="catalog-retry" type="button" hidden>Reload catalog</button>
+                <ul class="equipment-list" id="equipment-list" aria-label="Equipment"></ul>
+            </aside>
+
+            <section class="details" aria-labelledby="selected-name">
+                <div class="selection-heading">
+                    <h2 id="selected-name">Select equipment</h2>
+                    <p id="selected-description">Choose an item from the catalog to get started.</p>
+                </div>
+
+                <div class="booking-workspace" id="booking-workspace" hidden>
+                    <section class="panel booking-panel" aria-labelledby="form-title">
+                        <div class="panel-heading">
+                            <h2 id="form-title">New booking</h2>
+                        </div>
+                        <form id="booking-form">
+                            <div class="form-grid">
+                                <label for="starts-at">
+                                    Starts at
+                                    <input id="starts-at" name="starts_at" type="datetime-local" required>
+                                </label>
+                                <label for="ends-at">
+                                    Ends at
+                                    <input id="ends-at" name="ends_at" type="datetime-local" required>
+                                </label>
+                            </div>
+                            <div class="form-footer">
+                                <p class="muted">Choose times in your local time zone.</p>
+                                <button class="button primary" id="create-booking" type="submit">Create booking</button>
+                            </div>
+                            <p class="notice" id="booking-notice" role="status" aria-live="polite" hidden></p>
+                        </form>
+                    </section>
+
+                    <section class="panel history-panel" aria-labelledby="history-title">
+                        <div class="panel-heading history-heading">
+                            <div>
+                                <h2 id="history-title">Booking history</h2>
+                                <p class="muted count" id="history-count"></p>
+                            </div>
+                            <button class="button secondary" id="refresh-bookings" type="button">Refresh</button>
+                        </div>
+                        <p class="notice" id="history-notice" role="status" aria-live="polite" hidden></p>
+                        <p class="empty-state" id="history-message" role="status">Loading bookings...</p>
+                        <ul class="booking-list" id="booking-list" aria-label="Booking history"></ul>
+                    </section>
+                </div>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
